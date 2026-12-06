@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Exambro - UPT SDN KUMPULREJO 3</title>
+    <!-- Supabase JS SDK -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+        }
+
+        /* Layar Awal (Start Screen untuk memicu Fullscreen) */
+        #start-screen {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100%;
+            padding: 24px;
+            text-align: center;
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+        }
+
+        .card {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 16px;
+            padding: 36px 28px;
+            max-width: 520px;
+            width: 100%;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.4);
+        }
+
+        .badge {
+            display: inline-block;
+            background: #2563eb;
+            color: #ffffff;
+            font-size: 12px;
+            font-weight: 700;
+            padding: 4px 12px;
+            border-radius: 999px;
+            letter-spacing: 0.5px;
+            margin-bottom: 16px;
+        }
+
+        h1 {
+            font-size: 22px;
+            margin-bottom: 8px;
+            color: #ffffff;
+        }
+
+        .subtitle {
+            font-size: 14px;
+            color: #94a3b8;
+            margin-bottom: 24px;
+        }
+
+        .rules-box {
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            padding: 16px;
+            text-align: left;
+            font-size: 13px;
+            color: #cbd5e1;
+            margin-bottom: 24px;
+            line-height: 1.6;
+        }
+
+        .rules-box ul {
+            padding-left: 18px;
+        }
+
+        .rules-box li {
+            margin-bottom: 6px;
+        }
+
+        .session-info {
+            font-family: monospace;
+            font-size: 12px;
+            color: #64748b;
+            margin-bottom: 20px;
+        }
+
+        .btn-start {
+            width: 100%;
+            padding: 14px 20px;
+            font-size: 16px;
+            font-weight: 700;
+            color: #ffffff;
+            background-color: #16a34a;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .btn-start:hover {
+            background-color: #15803d;
+        }
+
+        /* Container Ujian (Iframe Terkunci) */
+        #exam-container {
+            display: none;
+            flex-direction: column;
+            width: 100%;
+            height: 100%;
+        }
+
+        #top-bar {
+            height: 36px;
+            background-color: #0f172a;
+            border-bottom: 1px solid #334155;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 16px;
+            font-size: 12px;
+            color: #94a3b8;
+        }
+
+        #top-bar strong {
+            color: #f8fafc;
+        }
+
+        .status-dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            background-color: #22c55e;
+            border-radius: 50%;
+            margin-right: 6px;
+        }
+
+        #cbt-frame {
+            width: 100%;
+            height: calc(100% - 36px);
+            border: none;
+            background-color: #ffffff;
+        }
+
+        /* Layar Pelanggaran (UJIAN DIHENTIKAN) */
+        #terminated-screen {
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100%;
+            width: 100%;
+            background-color: #7f1d1d;
+            color: #ffffff;
+            text-align: center;
+            padding: 24px;
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 99999;
+        }
+
+        .terminated-box {
+            background-color: #450a0a;
+            border: 2px solid #ef4444;
+            border-radius: 16px;
+            padding: 40px 32px;
+            max-width: 560px;
+            width: 100%;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+        }
+
+        .terminated-title {
+            font-size: 32px;
+            font-weight: 900;
+            letter-spacing: 1.5px;
+            color: #fca5a5;
+            margin-bottom: 12px;
+        }
+
+        .terminated-reason {
+            background-color: #7f1d1d;
+            border: 1px solid #f87171;
+            padding: 12px 16px;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 600;
+            margin: 20px 0;
+            color: #ffffff;
+        }
+
+        .terminated-meta {
+            font-family: monospace;
+            font-size: 12px;
+            color: #fecaca;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 1. LAYAR KONFIRMASI & MASUK FULLSCREEN -->
+    <div id="start-screen">
+        <div class="card">
+            <span class="badge">EXAMBRO SYSTEM</span>
+            <h1>UPT SDN KUMPULREJO 3</h1>
+            <p class="subtitle">Mode Ujian Terkunci &bull; Fokus Pada Ujian</p>
+
+            <div class="rules-box">
+                <strong>Aturan Pengawasan Otomatis:</strong>
+                <ul>
+                    <li>Sistem otomatis masuk ke mode layar penuh (<strong>Fullscreen</strong>).</li>
+                    <li>Dilarang keluar dari fullscreen, menekan <strong>Esc</strong>, atau <strong>F11</strong>.</li>
+                    <li>Dilarang berpindah tab, membuka aplikasi lain, atau mengeklik di luar jendela ujian.</li>
+                    <li>Klik kanan, salin/tempel (Copy/Paste), dan tombol pintas sistem diblokir.</li>
+                    <li>Setiap pelanggaran langsung menghentikan ujian dan tercatat ke server.</li>
+                </ul>
+            </div>
+
+            <div class="session-info" id="display-session-start">Session ID: Memuat...</div>
+            <button class="btn-start" id="btn-start-exam">MULAI UJIAN SEKARANG</button>
+        </div>
+    </div>
+
+    <!-- 2. LAYAR UJIAN AKTIF -->
+    <div id="exam-container">
+        <div id="top-bar">
+            <div><span class="status-dot"></span><strong>UPT SDN KUMPULREJO 3</strong> &mdash; Mode Pengawasan Aktif</div>
+            <div id="display-session-bar">ID: -</div>
+        </div>
+        <iframe 
+            id="cbt-frame" 
+            src="about:blank"
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
+            allow="fullscreen">
+        </iframe>
+    </div>
+
+    <!-- 3. LAYAR UJIAN DIHENTIKAN -->
+    <div id="terminated-screen">
+        <div class="terminated-box">
+            <div class="terminated-title">UJIAN DIHENTIKAN</div>
+            <p>Sistem mendeteksi aktivitas yang melanggar aturan ujian.</p>
+            <div class="terminated-reason" id="violation-reason">Pelanggaran terdeteksi</div>
+            <div class="terminated-meta" id="terminated-meta"></div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // KONFIGURASI UTAMA EXAMBRO
+        // ==========================================
+        const CONFIG = {
+            LOCKED_URL: "https://script.google.com/macros/s/AKfycbz4oH-GJpmr72A72UyVJ7c-U4CRCFwmT9jd8fESLrDMv3ZOxBy0dtpHUitoiY1zW_GL8g/exec/",
+            SCHOOL_NAME: "UPT SDN KUMPULREJO 3",
+            // Ganti dengan URL dan Anon Key proyek Supabase Anda
+            SUPABASE_URL: "https://qawslmyrljbhmjkujkbj.supabase.co",
+            SUPABASE_ANON_KEY: "sb_publishable_JgTSB7K13w9MiKBJAmG4bg_feX8B-au"
+        };
+
+        // Inisialisasi Supabase Client
+        let supabaseClient = null;
+        try {
+            if (CONFIG.SUPABASE_URL.startsWith("https://") && !CONFIG.SUPABASE_URL.includes("GANTI-DENGAN")) {
+                supabaseClient = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
+            }
+        } catch (err) {
+            console.error("Gagal inisialisasi Supabase:", err);
+        }
+
+        // Generate Session ID Otomatis (Unik per sesi)
+        function generateSessionId() {
+            const now = new Date();
+            const datePart = now.toISOString().slice(0, 10).replace(/-/g, "");
+            const timePart = now.toTimeString().slice(0, 8).replace(/:/g, "");
+            const randomPart = Math.random().toString(36).substring(2, 8).toUpperCase();
+            return `KP3-${datePart}-${timePart}-${randomPart}`;
+        }
+
+        const SESSION_ID = generateSessionId();
+        let isExamActive = false;
+        let isTerminated = false;
+
+        // Tampilkan Session ID
+        document.getElementById("display-session-start").textContent = `Session ID: ${SESSION_ID}`;
+        document.getElementById("display-session-bar").textContent = `Session ID: ${SESSION_ID}`;
+
+        // ==========================================
+        // PENCATATAN EVENT KE SUPABASE
+        // ==========================================
+        async function logEventToSupabase(eventType, details = "") {
+            const payload = {
+                session_id: SESSION_ID,
+                school_name: CONFIG.SCHOOL_NAME,
+                target_url: CONFIG.LOCKED_URL,
+                event_type: eventType,
+                details: details,
+                user_agent: navigator.userAgent
+            };
+
+            if (!supabaseClient) {
+                console.warn("[Supabase Offline/Belum Dikonfigurasi] Log Event:", payload);
+                return;
+            }
+
+            try {
+                const { error } = await supabaseClient
+                    .from("exambro_logs")
+                    .insert([payload]);
+
+                if (error) {
+                    console.error("Gagal mencatat log ke Supabase:", error.message);
+                }
+            } catch (e) {
+                console.error("Kesalahan jaringan Supabase:", e);
+            }
+        }
+
+        // ==========================================
+        // FUNGSI PENGHENTIAN UJIAN (PELANGGARAN)
+        // ==========================================
+        function terminateExam(eventType, reasonText) {
+            if (isTerminated || !isExamActive) return;
+
+            isTerminated = true;
+            isExamActive = false;
+
+            // Hapus sumber iframe agar ujian tidak bisa dilanjutkan
+            const iframe = document.getElementById("cbt-frame");
+            iframe.src = "about:blank";
+
+            // Catat pelanggaran ke Supabase
+            logEventToSupabase(eventType, reasonText);
+
+            // Tampilkan layar UJIAN DIHENTIKAN
+            const timestamp = new Date().toLocaleString("id-ID", { timeZone: "Asia/Jakarta" });
+            document.getElementById("exam-container").style.display = "none";
+            document.getElementById("start-screen").style.display = "none";
+            document.getElementById("terminated-screen").style.display = "flex";
+            document.getElementById("violation-reason").textContent = reasonText;
+            document.getElementById("terminated-meta").innerHTML = `
+                Sekolah: ${CONFIG.SCHOOL_NAME}<br>
+                Session ID: ${SESSION_ID}<br>
+                Waktu Pelanggaran: ${timestamp} WIB<br>
+                Silakan lapor kepada pengawas ujian.
+            `;
+        }
+
+        // ==========================================
+        // AKTIVASI FULLSCREEN & MULAI UJIAN
+        // ==========================================
+        async function startExam() {
+            const elem = document.documentElement;
+
+            try {
+                if (elem.requestFullscreen) {
+                    await elem.requestFullscreen();
+                } else if (elem.webkitRequestFullscreen) {
+                    await elem.webkitRequestFullscreen();
+                } else if (elem.msRequestFullscreen) {
+                    await elem.msRequestFullscreen();
+                }
+            } catch (err) {
+                alert("Browser menolak mode Fullscreen. Izinkan layar penuh untuk memulai ujian.");
+                return;
+            }
+
+            // Kunci riwayat navigasi Back/Forward
+            history.pushState(null, null, location.href);
+            window.addEventListener("popstate", function () {
+                history.pushState(null, null, location.href);
+                if (isExamActive) {
+                    terminateExam("NAVIGATION_BACK_FORWARD", "Mencoba menggunakan navigasi Back/Forward browser.");
+                }
+            });
+
+            // Tampilkan kontainer ujian & muat URL terkunci
+            document.getElementById("start-screen").style.display = "none";
+            document.getElementById("exam-container").style.display = "flex";
+            document.getElementById("cbt-frame").src = CONFIG.LOCKED_URL;
+
+            // Beri jeda singkat 800ms agar transisi fullscreen selesai sebelum sensor aktif
+            setTimeout(() => {
+                isExamActive = true;
+                logEventToSupabase("EXAM_STARTED", "Peserta memulai sesi ujian dalam mode fullscreen.");
+            }, 800);
+        }
+
+        document.getElementById("btn-start-exam").addEventListener("click", startExam);
+
+        // ==========================================
+        // SENSOR KEAMANAN & DETEKSI PELANGGARAN
+        // ==========================================
+
+        // 1. Keluar dari Fullscreen (termasuk menekan Esc atau F11)
+        function handleFullscreenChange() {
+            const isFullscreen = Boolean(
+                document.fullscreenElement ||
+                document.webkitFullscreenElement ||
+                document.mozFullScreenElement ||
+                document.msFullscreenElement
+            );
+
+            if (!isFullscreen && isExamActive) {
+                terminateExam("EXIT_FULLSCREEN", "Keluar dari mode layar penuh (Fullscreen / Esc / F11).");
+            }
+        }
+        document.addEventListener("fullscreenchange", handleFullscreenChange);
+        document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
+        document.addEventListener("mozfullscreenchange", handleFullscreenChange);
+        document.addEventListener("MSFullscreenChange", handleFullscreenChange);
+
+        // 2. Pindah Tab (Page Visibility API)
+        document.addEventListener("visibilitychange", () => {
+            if (document.hidden && isExamActive) {
+                terminateExam("TAB_SWITCH", "Berpindah tab atau meminimalkan jendela browser.");
+            }
+        });
+
+        // 3. Window Kehilangan Fokus / Blur (Alt+Tab, klik aplikasi lain, notifikasi)
+        window.addEventListener("blur", () => {
+            // Pastikan blur bukan karena klik masuk ke dalam iframe CBT sendiri
+            setTimeout(() => {
+                if (isExamActive && document.activeElement !== document.getElementById("cbt-frame")) {
+                    terminateExam("WINDOW_BLUR", "Jendela ujian kehilangan fokus (membuka aplikasi lain atau berpindah layar).");
+                }
+            }, 100);
+        });
+
+        // 4. Blokir Klik Kanan (Context Menu)
+        document.addEventListener("contextmenu", (e) => {
+            e.preventDefault();
+            if (isExamActive) {
+                logEventToSupabase("BLOCKED_RIGHT_CLICK", "Percobaan klik kanan diblokir.");
+            }
+        });
+
+        // 5. Blokir Copy, Cut, Paste
+        ["copy", "cut", "paste"].forEach((evt) => {
+            document.addEventListener(evt, (e) => {
+                e.preventDefault();
+                if (isExamActive) {
+                    logEventToSupabase(`BLOCKED_${evt.toUpperCase()}`, `Percobaan ${evt} diblokir.`);
+                }
+            });
+        });
+
+        // 6. Blokir Drag & Drop
+        ["dragstart", "drop", "dragover"].forEach((evt) => {
+            document.addEventListener(evt, (e) => {
+                e.preventDefault();
+            });
+        });
+
+        // 7. Blokir & Deteksi Shortcut (Ctrl+C, Ctrl+V, Ctrl+P, Ctrl+U, F12, F11, Esc, Alt+Tab, dll.)
+        document.addEventListener("keydown", (e) => {
+            const key = e.key.toLowerCase();
+            const isCtrlOrCmd = e.ctrlKey || e.metaKey;
+
+            // Tombol yang langsung menghentikan ujian
+            if (key === "escape" || key === "f11") {
+                e.preventDefault();
+                if (isExamActive) {
+                    terminateExam("FORBIDDEN_KEY_FULLSCREEN", `Menekan tombol terlarang (${e.key}).`);
+                }
+                return;
+            }
+
+            if (key === "f12" || (isCtrlOrCmd && e.shiftKey && ["i", "j", "c"].includes(key))) {
+                e.preventDefault();
+                if (isExamActive) {
+                    terminateExam("DEVTOOLS_ATTEMPT", `Mencoba membuka Developer Tools (${e.key}).`);
+                }
+                return;
+            }
+
+            // Shortcut umum yang diblokir
+            if (isCtrlOrCmd && ["c", "v", "x", "p", "u", "s", "a", "f", "r", "w", "t", "n"].includes(key)) {
+                e.preventDefault();
+                if (isExamActive) {
+                    logEventToSupabase("BLOCKED_SHORTCUT", `Shortcut diblokir: Ctrl+${key.toUpperCase()}`);
+                }
+                return;
+            }
+
+            // Blokir F5 (Refresh)
+            if (key === "f5") {
+                e.preventDefault();
+                if (isExamActive) {
+                    logEventToSupabase("BLOCKED_REFRESH", "Tombol F5 diblokir.");
+                }
+            }
+        });
+
+        // 8. Peringatan jika mencoba menutup tab/browser saat ujian aktif
+        window.addEventListener("beforeunload", (e) => {
+            if (isExamActive && !isTerminated) {
+                logEventToSupabase("WINDOW_UNLOAD_ATTEMPT", "Peserta mencoba menutup atau memuat ulang halaman.");
+                e.preventDefault();
+                e.returnValue = "";
+            }
+        });
+    </script>
+</body>
+</html>
